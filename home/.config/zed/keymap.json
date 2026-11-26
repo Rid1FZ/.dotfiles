@@ -43,6 +43,7 @@
       "p": "project_panel::Paste",
       "d": "project_panel::Trash",
       "D": "project_panel::Delete",
+      "r": "project_panel::Rename",
     },
   },
   {
