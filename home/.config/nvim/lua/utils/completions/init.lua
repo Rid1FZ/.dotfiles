@@ -54,7 +54,7 @@ local setup_autocommands = function()
                 lsp.completion.enable(true, client.id, bufnr, { autotrigger = true })
 
                 -- Load mappings
-                require("utils").load_mappings("completions", { buffer = bufnr })
+                require("utils").load_mappings("completions", { buf = bufnr })
             end)
         end,
     })

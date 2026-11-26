@@ -11,7 +11,7 @@ M.sync_root_with_cwd = true
 -- stylua: ignore
 ---@param bufnr integer Buffer number
 M.on_attach = function(bufnr)
-    require("utils").load_mappings("nvim-tree.on-attach", { buffer = bufnr })
+    require("utils").load_mappings("nvim-tree.on-attach", { buf = bufnr })
 end
 
 M.filters = {

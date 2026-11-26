@@ -11,7 +11,7 @@ local keymap = vim.keymap
 ---@return vim.keymap.set.Opts Options table for keymap
 local function opts(buf)
     return {
-        buffer = buf,
+        buf = buf,
         noremap = true,
         silent = true,
         nowait = true,
@@ -23,9 +23,7 @@ end
 ---@param win integer Window number
 ---@return nil
 local set_keymappings = function(buf, win)
-    keymap.set("t", "<Esc><Esc>", function()
-        api.nvim_win_close(win, true)
-    end, opts(buf))
+    keymap.set("t", "<Esc><Esc>", function() api.nvim_win_close(win, true) end, opts(buf))
 end
 
 ---Open a floating terminal window

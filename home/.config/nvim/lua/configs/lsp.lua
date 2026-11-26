@@ -24,6 +24,9 @@ M.configure_diagnostics = function()
             },
         },
         underline = true,
+        jump = {
+            on_jump = function(_, bufnr) diagnostic.open_float({ bufnr = bufnr, scope = "cursor", focus = false }) end,
+        },
     })
 end
 
@@ -31,35 +34,13 @@ end
 ---@param client vim.lsp.Client The LSP client
 ---@param bufnr integer The buffer number
 ---@return nil
-local function on_attach(client, bufnr) utils.load_mappings("lsp", { buffer = bufnr }) end
-
----@type lsp.ClientCapabilities
-local capabilities = lsp.protocol.make_client_capabilities()
-
-capabilities.textDocument.completion.completionItem = {
-    documentationFormat = { "markdown", "plaintext" },
-    snippetSupport = true,
-    preselectSupport = true,
-    insertReplaceSupport = true,
-    labelDetailsSupport = true,
-    deprecatedSupport = true,
-    commitCharactersSupport = true,
-    tagSupport = { valueSet = { 1 } },
-    resolveSupport = {
-        properties = {
-            "documentation",
-            "detail",
-            "additionalTextEdits",
-        },
-    },
-}
+local function on_attach(client, bufnr) utils.load_mappings("lsp", { buf = bufnr }) end
 
 ---Apply default options to all the lsp servers
 ---@return nil
 local function apply_defaults()
     lsp.config("*", {
         on_attach = on_attach,
-        capabilities = capabilities,
     })
 end
 

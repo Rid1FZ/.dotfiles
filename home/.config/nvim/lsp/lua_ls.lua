@@ -5,7 +5,7 @@ local function build_library()
     library["${3rd}/luv/library"] = true
     library["${3rd}/busted/library"] = true
 
-    for _, plugin in ipairs(vim.pack.get()) do
+    for _, plugin in ipairs(vim.pack.get(nil, { info = false })) do
         library[plugin.path] = true
     end
 

@@ -1,6 +1,9 @@
 -- Enable bytecode cache for faster module loading (Neovim 0.11+)
 vim.loader.enable()
 
+-- Enable experimental UI2
+require("vim._core.ui2").enable()
+
 -- Prevent reloading twice
 if vim.g.loaded_config_init then
     return

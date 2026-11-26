@@ -28,35 +28,19 @@ M.setup_custom_events = function()
     api.nvim_create_autocmd({ "UIEnter", "BufReadPost", "BufNewFile" }, {
         group = groups.file_post,
         callback = function(args)
-            local buf = args.buf
-            if args.event == "UIEnter" or not api.nvim_buf_is_valid(buf) then
-                buf = api.nvim_get_current_buf()
-            end
-
+            local buf = args.event == "UIEnter" and api.nvim_get_current_buf() or args.buf
             if not api.nvim_buf_is_valid(buf) then
                 return
             end
-
-            local file = api.nvim_buf_get_name(buf)
-            local buftype = bo[buf].buftype
 
             -- Mark UI as entered
             if not g.ui_entered and args.event == "UIEnter" then
                 g.ui_entered = true
             end
 
-            if file ~= "" and buftype ~= "nofile" and g.ui_entered then
+            if api.nvim_buf_get_name(buf) ~= "" and bo[buf].buftype == "" and g.ui_entered then
                 api.nvim_exec_autocmds("User", { pattern = "FilePost", modeline = false })
                 api.nvim_del_augroup_by_id(groups.file_post)
-
-                schedule(function()
-                    if g.editorconfig then
-                        local ok, editorconfig = pcall(require, "editorconfig")
-                        if ok then
-                            editorconfig.config(buf)
-                        end
-                    end
-                end)
             end
         end,
     })

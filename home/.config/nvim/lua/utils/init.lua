@@ -108,6 +108,7 @@ M.start_treesitter = function(bufnr, winnr)
     end
 
     treesitter.start(bufnr)
+    wo[winnr][0].foldmethod = "expr"
     wo[winnr][0].foldexpr = "v:lua.vim.treesitter.foldexpr()" -- NOTE: only wo[winnr][0] is currently supported
 end
 

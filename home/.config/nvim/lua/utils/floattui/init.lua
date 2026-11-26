@@ -39,6 +39,7 @@ local get_win_config = function()
         row = row,
         style = "minimal", -- No borders or extra UI elements
         border = "rounded",
+        winpinned = true,
     }
 end
 
@@ -98,7 +99,7 @@ local set_autocommands = function(buf, win)
     local close_group = api.nvim_create_augroup("FloatTUIClose_" .. buf, { clear = true })
 
     api.nvim_create_autocmd("TermClose", {
-        buffer = buf,
+        buf = buf,
         group = close_group,
         callback = function()
             -- Remove from tracking table before attempting to close the window

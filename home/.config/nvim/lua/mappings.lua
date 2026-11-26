@@ -149,8 +149,8 @@ M.lsp = function(opts)
     map("n", "<leader>la", lsp.buf.code_action, set_opts("LSP code action"))
     map("v", "<leader>la", lsp.buf.code_action, set_opts("LSP code action"))
     map("n", "gr", function() require("fzf-lua").lsp_references() end, set_opts("LSP references"))
-    map("n", "[d", function() diagnostic.jump({ count = -1, float = true }) end, set_opts("Goto prev diagnostic"))
-    map("n", "]d", function() diagnostic.jump({ count = 1, float = true }) end, set_opts("Goto next diagnostic"))
+    map("n", "[d", function() diagnostic.jump({ count = -1 }) end, set_opts("Goto prev diagnostic"))
+    map("n", "]d", function() diagnostic.jump({ count = 1 }) end, set_opts("Goto next diagnostic"))
     map("n", "<leader>q", diagnostic.setloclist, set_opts("Diagnostic setloclist"))
 end
 
