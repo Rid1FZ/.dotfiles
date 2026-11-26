@@ -39,7 +39,6 @@ local get_win_config = function()
         row = row,
         style = "minimal", -- No borders or extra UI elements
         border = "rounded",
-        winpinned = true,
     }
 end
 
