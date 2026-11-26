@@ -25,7 +25,7 @@ M.setup_custom_events = function()
     --------------------------------------------------------------------
     -- Triggered when file is opened
     --------------------------------------------------------------------
-    api.nvim_create_autocmd({ "BufReadPost", "BufNewFile" }, {
+    api.nvim_create_autocmd({ "UIEnter", "BufReadPost", "BufNewFile" }, {
         group = groups.file_post,
         callback = function(args)
             local file = api.nvim_buf_get_name(args.buf)
