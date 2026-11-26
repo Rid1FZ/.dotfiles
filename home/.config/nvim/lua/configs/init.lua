@@ -28,8 +28,17 @@ M.setup_custom_events = function()
     api.nvim_create_autocmd({ "UIEnter", "BufReadPost", "BufNewFile" }, {
         group = groups.file_post,
         callback = function(args)
-            local file = api.nvim_buf_get_name(args.buf)
-            local buftype = bo[args.buf].buftype
+            local buf = args.buf
+            if args.event == "UIEnter" or not api.nvim_buf_is_valid(buf) then
+                buf = api.nvim_get_current_buf()
+            end
+
+            if not api.nvim_buf_is_valid(buf) then
+                return
+            end
+
+            local file = api.nvim_buf_get_name(buf)
+            local buftype = bo[buf].buftype
 
             -- Mark UI as entered
             if not g.ui_entered and args.event == "UIEnter" then
@@ -44,7 +53,7 @@ M.setup_custom_events = function()
                     if g.editorconfig then
                         local ok, editorconfig = pcall(require, "editorconfig")
                         if ok then
-                            editorconfig.config(args.buf)
+                            editorconfig.config(buf)
                         end
                     end
                 end)
@@ -165,11 +174,18 @@ M.setup_autocommands = function()
     })
 
     --------------------------------------------------------------------
-    -- Highlight yanked part
+    -- Highlight yanked/pasted part
     --------------------------------------------------------------------
-    api.nvim_create_autocmd("TextYankPost", {
+    api.nvim_create_autocmd({ "TextYankPost", "TextPutPost" }, {
         group = groups.yank,
-        callback = function() vim.highlight.on_yank({ timeout = 150 }) end,
+        callback = function()
+            local hl = vim.hl or vim.highlight -- NOTE: for vim.hl is in neovim 0.13+
+            if hl.hl_op then
+                hl.hl_op({ timeout = 150 })
+            else
+                hl.on_yank({ timeout = 150 })
+            end
+        end,
     })
 
     --------------------------------------------------------------------
