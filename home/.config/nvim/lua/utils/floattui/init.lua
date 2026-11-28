@@ -68,6 +68,27 @@ local get_backdrop_config = function()
     }
 end
 
+---Close the backdrop that belongs to a floating window.
+---Safe to call more than once for the same window.
+---@param win integer Popup window number
+---@return nil
+local close_backdrop = function(win)
+    local backdrop = float_wins[win]
+    float_wins[win] = nil
+
+    if backdrop and api.nvim_win_is_valid(backdrop) then
+        api.nvim_win_close(backdrop, true)
+    end
+end
+
+-- Single module-level WinClosed handler
+-- NOTE: Neovim does not fire WinClosed for a window closed from inside a TermClose handler,
+-- so `set_autocommands` calls `close_backdrop` itself for that path.
+api.nvim_create_autocmd("WinClosed", {
+    group = api.nvim_create_augroup("FloatTUIBackdropClose", { clear = true }),
+    callback = function(args) close_backdrop(tonumber(args.match) --[[@as integer]]) end,
+})
+
 -- Single module-level VimResized handler
 api.nvim_create_autocmd("VimResized", {
     group = api.nvim_create_augroup("FloatTUIResize", { clear = true }),
@@ -80,7 +101,7 @@ api.nvim_create_autocmd("VimResized", {
                 end
             else
                 -- Prune stale entries so the table stays small.
-                float_wins[win] = nil
+                close_backdrop(win)
             end
         end
     end,
@@ -113,18 +134,6 @@ local create_floating_window = function(opts)
     -- Register the new window so the module-level resize handler can find it.
     float_wins[win] = backdrop
 
-    -- Close the backdrop however the popup gets closed (TermClose, <Esc><Esc>, :q, ...).
-    api.nvim_create_autocmd("WinClosed", {
-        pattern = tostring(win),
-        once = true,
-        callback = function()
-            float_wins[win] = nil
-            if api.nvim_win_is_valid(backdrop) then
-                api.nvim_win_close(backdrop, true)
-            end
-        end,
-    })
-
     return { buf = buf, win = win }
 end
 
@@ -149,9 +158,11 @@ local set_autocommands = function(buf, win)
         buf = buf,
         group = close_group,
         callback = function()
-            -- Remove from tracking table before attempting to close the window
-            -- so the VimResized handler never tries to resize a dying window.
-            float_wins[win] = nil
+            -- Close the backdrop and remove the window from the tracking table before
+            -- closing the window so the VimResized handler never tries to resize a dying window.
+            -- WinClosed is not fired for windows closed from inside TermClose, so this has to
+            -- be done explicitly here.
+            close_backdrop(win)
 
             if api.nvim_win_is_valid(win) then
                 api.nvim_win_close(win, true)
