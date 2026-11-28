@@ -26,6 +26,8 @@ M.setup = function()
         g.neovide_scroll_animation_length = 0
         g.neovide_progress_bar_enabled = false
         g.neovide_hide_mouse_when_typing = true
+        g.neovide_floating_blur_amount_x = 2.0
+        g.neovide_floating_blur_amount_y = 2.0
     end
 
     --------------------------------------------------------------------

@@ -8,16 +8,25 @@ local M = {}
 ---@type table<string, TUIInstance>
 local tuis = {}
 
----Tracks every floating window opened by this module so the single, module-level
----VimResized handler can resize all of them without accumulating duplicate autocmds.
----@type table<integer, true>
+---Tracks every floating window opened by this module (mapped to its backdrop window) so the
+---single, module-level VimResized handler can resize all of them without accumulating
+---duplicate autocmds.
+---@type table<integer, integer>
 local float_wins = {}
+
+---Backdrop opacity: 0 is fully opaque, 100 is fully transparent.
+local BACKDROP_BLEND = 60
+local BACKDROP_ZINDEX = 44
+local POPUP_ZINDEX = 45
 
 local floor = math.floor
 local o = vim.o
 local bo = vim.bo -- always use the index form: bo[something]
+local wo = vim.wo -- always use the index form: wo[something]
 local api = vim.api
 local cmd = vim.cmd
+
+require("utils.floattui.highlights").setup()
 
 ---Get window configuration for floating window
 ---@return vim.api.keyset.win_config
@@ -39,6 +48,23 @@ local get_win_config = function()
         row = row,
         style = "minimal", -- No borders or extra UI elements
         border = "rounded",
+        zindex = POPUP_ZINDEX,
+    }
+end
+
+---Get window configuration for the backdrop covering the whole editor
+---@return vim.api.keyset.win_config
+local get_backdrop_config = function()
+    return {
+        relative = "editor",
+        width = o.columns,
+        height = o.lines,
+        col = 0,
+        row = 0,
+        style = "minimal",
+        focusable = false,
+        border = "none",
+        zindex = BACKDROP_ZINDEX,
     }
 end
 
@@ -46,9 +72,12 @@ end
 api.nvim_create_autocmd("VimResized", {
     group = api.nvim_create_augroup("FloatTUIResize", { clear = true }),
     callback = function()
-        for win in pairs(float_wins) do
+        for win, backdrop in pairs(float_wins) do
             if api.nvim_win_is_valid(win) then
                 api.nvim_win_set_config(win, get_win_config())
+                if api.nvim_win_is_valid(backdrop) then
+                    api.nvim_win_set_config(backdrop, get_backdrop_config())
+                end
             else
                 -- Prune stale entries so the table stays small.
                 float_wins[win] = nil
@@ -71,11 +100,30 @@ local create_floating_window = function(opts)
         buf = api.nvim_create_buf(false, true) -- No file, scratch buffer
     end
 
+    -- Create the backdrop (below the popup). It never takes focus.
+    local backdrop_buf = api.nvim_create_buf(false, true)
+    bo[backdrop_buf].bufhidden = "wipe"
+    local backdrop = api.nvim_open_win(backdrop_buf, false, get_backdrop_config())
+    wo[backdrop].winhighlight = "Normal:FloatTUIBackdrop"
+    wo[backdrop].winblend = BACKDROP_BLEND
+
     -- Create the floating window
-    local win = api.nvim_open_win(buf, true, get_win_config())
+    local win = api.nvim_open_win(buf --[[@as integer]], true, get_win_config())
 
     -- Register the new window so the module-level resize handler can find it.
-    float_wins[win] = true
+    float_wins[win] = backdrop
+
+    -- Close the backdrop however the popup gets closed (TermClose, <Esc><Esc>, :q, ...).
+    api.nvim_create_autocmd("WinClosed", {
+        pattern = tostring(win),
+        once = true,
+        callback = function()
+            float_wins[win] = nil
+            if api.nvim_win_is_valid(backdrop) then
+                api.nvim_win_close(backdrop, true)
+            end
+        end,
+    })
 
     return { buf = buf, win = win }
 end
