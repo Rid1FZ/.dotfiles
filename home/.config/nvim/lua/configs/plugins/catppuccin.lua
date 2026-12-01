@@ -48,7 +48,6 @@ M.lsp_styles = {
         background = true,
     },
 }
-M.default_integrations = true
 M.auto_integrations = false
 M.integrations = {
     nvimtree = true,
