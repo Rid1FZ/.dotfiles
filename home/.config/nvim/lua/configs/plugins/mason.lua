@@ -1,3 +1,4 @@
+---@type MasonSettings
 local M = {}
 
 M.PATH = "skip"

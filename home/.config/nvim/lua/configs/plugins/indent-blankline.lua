@@ -1,3 +1,4 @@
+---@type ibl.config
 local M = {}
 
 M.debounce = 100

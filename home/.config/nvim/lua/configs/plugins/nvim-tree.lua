@@ -1,3 +1,4 @@
+---@type nvim_tree.config
 local M = {}
 
 M.disable_netrw = true

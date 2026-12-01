@@ -1,3 +1,4 @@
+---@type CatppuccinOptions
 local M = {}
 
 M.compile_path = vim.fn.stdpath("cache") .. "/catppuccin"

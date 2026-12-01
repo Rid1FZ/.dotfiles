@@ -1,3 +1,4 @@
+---@type BetterEscapeSettings
 local M = {}
 
 M.timeout = vim.o.timeoutlen

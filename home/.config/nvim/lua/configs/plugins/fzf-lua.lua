@@ -1,3 +1,4 @@
+---@type fzf-lua.Config|{}
 local M = {}
 
 M.defaults = {
