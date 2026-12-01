@@ -51,6 +51,7 @@ M.lsp_styles = {
 M.auto_integrations = false
 M.integrations = {
     nvimtree = true,
+    fzf = true,
     mini = {
         enabled = true,
         indentscope_color = "",
