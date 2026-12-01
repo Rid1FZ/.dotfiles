@@ -1,7 +1,5 @@
 local M = {}
 
-local map = vim.keymap.set
-
 M.disable_netrw = true
 M.hijack_netrw = true
 M.hijack_cursor = true
@@ -41,7 +39,7 @@ M.hijack_directories = {
 M.update_focused_file = {
     enable = true,
     update_root = {
-        enable = true,
+        enable = false,
     },
 }
 
@@ -88,7 +86,7 @@ M.trash = {
 
 M.renderer = {
     root_folder_label = false,
-    highlight_git = "none",
+    highlight_git = "name",
     highlight_opened_files = "none",
     symlink_destination = false,
 
