@@ -16,6 +16,7 @@ end
 
 M.filters = {
     dotfiles = false,
+    git_ignored = false,
     custom = {
         [[^\.git$]],
         [[^\.null-ls.*$]],
@@ -39,11 +40,12 @@ M.hijack_directories = {
 
 M.update_focused_file = {
     enable = true,
-    update_root = false,
+    update_root = {
+        enable = true,
+    },
 }
 
 M.view = {
-    adaptive_size = false,
     side = "left",
     width = 30,
     preserve_window_proportions = true,
@@ -51,7 +53,6 @@ M.view = {
 
 M.git = {
     enable = true,
-    ignore = true,
 }
 
 M.filesystem_watchers = {
@@ -87,7 +88,7 @@ M.trash = {
 
 M.renderer = {
     root_folder_label = false,
-    highlight_git = false,
+    highlight_git = "none",
     highlight_opened_files = "none",
     symlink_destination = false,
 
