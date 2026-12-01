@@ -178,7 +178,7 @@ M.diagnostics = {
     diag_icons = true,
     diag_source = true,
     diag_code = true,
-    icon_padding = "",
+    icon_padding = false,
     multiline = 2,
 }
 
@@ -194,7 +194,7 @@ M.lsp = {
         async_or_timeout = true,
         symbol_style = 1,
         symbol_hl = function(s) return "@" .. s:lower() end,
-        symbol_fmt = function(s, opts) return "[" .. s .. "]" end,
+        symbol_fmt = function(s, _) return "[" .. s .. "]" end,
         child_prefix = true,
         fzf_opts = { ["--tiebreak"] = "begin" },
     },
