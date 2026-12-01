@@ -7,7 +7,7 @@ M.defaults = {
 
 M.winopts = {
     border = "rounded",
-    backdrop = 100,
+    backdrop = 60,
     title_flags = false,
     treesitter = {
         enabled = true,
@@ -93,6 +93,8 @@ M.buffers = {
     color_icons = true,
     sort_lastused = true,
     show_unloaded = true,
+    show_unlisted = false,
+    no_term_buffers = true,
     cwd_only = false,
     cwd = nil,
     no_header = true,
