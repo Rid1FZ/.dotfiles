@@ -73,7 +73,7 @@
   "buffer_font_size": 15,
   "theme": {
     "mode": "system",
-    "light": "Catppuccin Frappé",
+    "light": "Catppuccin Latte",
     "dark": "Catppuccin Mocha",
   },
   "lsp": {
