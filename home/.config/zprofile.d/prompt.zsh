@@ -10,6 +10,23 @@ zstyle ':vcs_info:*' unstagedstr '*'
 zstyle ':vcs_info:*' stagedstr '+'
 zstyle ':vcs_info:git*' formats " %F{magenta}%b%u%c%f"
 
+# Resolve container name once at shell startup (Distrobox, Toolbox, Podman, Docker)
+typeset -g __CONTAINER_NAME=''
+if [[ -n "${CONTAINER_ID}" ]]; then
+    __CONTAINER_NAME="${CONTAINER_ID}"
+elif [[ -r /run/.containerenv ]]; then
+    local __line
+    while IFS= read -r __line; do
+        if [[ "${__line}" == name=* ]]; then
+            __CONTAINER_NAME="${${${__line#name=}//\"/}//\'/}"
+            break
+        fi
+    done < /run/.containerenv
+    unset __line
+elif [[ -n "${container}" || -f /.dockerenv ]]; then
+    __CONTAINER_NAME="${(%):-%m}"
+fi
+
 function set_prompt {
     PS1=''
 
@@ -22,7 +39,9 @@ function set_prompt {
     PS1+='%(?.%F{white}.%F{red})%#%f '
 
     RPS1=''
-    [[ -n "${CONTAINER_ID}" || -n "${container}" ]] && RPS1+=' %B%F{green} %f%b'
+    if [[ -n "${__CONTAINER_NAME}" ]]; then
+        RPS1+=" %B%F{green}[  ${__CONTAINER_NAME//\%/%%} ]%f%b"
+    fi
 }
 
 function __prompt_precmd {
