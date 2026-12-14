@@ -9,7 +9,7 @@
       "src": "https://github.com/catppuccin/nvim"
     },
     "fzf-lua": {
-      "rev": "ab9617d6f61075aec53d648416d61aa9c0b1f8cf",
+      "rev": "95fc5ce26f6be47d54817574589f91c3306dbbe2",
       "src": "https://github.com/ibhagwan/fzf-lua"
     },
     "indent-blankline.nvim": {
@@ -37,7 +37,7 @@
       "src": "https://github.com/alexghergh/nvim-tmux-navigation"
     },
     "nvim-tree": {
-      "rev": "63b7330372413763319678e97cd8fba525d64994",
+      "rev": "3f6d6113c5669518371c38d344ae06891289c67b",
       "src": "https://github.com/nvim-tree/nvim-tree.lua"
     },
     "nvim-web-devicons": {
