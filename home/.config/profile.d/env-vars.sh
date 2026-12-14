@@ -56,6 +56,7 @@ set_env RIPGREP_CONFIG_PATH "${XDG_CONFIG_HOME:=${HOME}/.config}/ripgrep/ripgrep
 set_env HISTSIZE "100000"
 set_env SAVEHIST "100000"
 set_env FZF_DEFAULT_OPTS_FILE "${XDG_CONFIG_HOME:=${HOME}/.config}/fzf/fzfrc"
+set_env UV_NO_MODIFY_PATH 1
 
 # Android
 set_env ANDROID_HOME "${XDG_DATA_HOME:="${HOME}/.local/share"}/android"
