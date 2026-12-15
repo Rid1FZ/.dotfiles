@@ -1,5 +1,48 @@
-#!/usr/bin/env bash
+#!/usr/bin/env python3
 
-set -euo pipefail
+import os
+import signal
+import sys
+from typing import Final
 
-nohup alacritty --title Neovim --class nvim --command nvim "${@}" &>>/tmp/nvim-launcher.log &
+LOG_PATH: Final = "/tmp/nvim-launcher.log"
+
+
+def detach_and_redirect(log_path: str) -> None:
+    signal.signal(signal.SIGHUP, signal.SIG_IGN)
+    try:
+        os.setsid()
+    except PermissionError:
+        pass
+
+    fd = os.open(log_path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
+    os.dup2(fd, sys.stdout.fileno())
+    os.dup2(fd, sys.stderr.fileno())
+    if fd > 2:
+        os.close(fd)
+
+
+def main() -> int:
+    cmd = [
+        "alacritty",
+        "--title",
+        "Neovim",
+        "--class",
+        "nvim",
+        "--command",
+        "nvim",
+        *sys.argv[1:],
+    ]
+    try:
+        detach_and_redirect(LOG_PATH)
+        os.execvp(cmd[0], cmd)
+    except FileNotFoundError:
+        print(f"Error: '{cmd[0]}' not found in PATH.", file=sys.stderr)
+        return 127
+    except OSError as exc:
+        print(f"Error launching terminal: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

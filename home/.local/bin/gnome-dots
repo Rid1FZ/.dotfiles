@@ -3,32 +3,25 @@
 import argparse
 import os
 import shutil
-import subprocess
 import sys
 from pathlib import Path
+from typing import Final
 
-DCONF_RELATIVE_PATH = "gnome.dconf"
+DCONF_RELATIVE_PATH: Final = "gnome.dconf"
 
 
 class GnomeConfigError(Exception):
     """Custom exception for GNOME config operations."""
 
 
-def eprint(msg: str) -> None:
-    print(f"Error: {msg}", file=sys.stderr)
-
-
 def check_dconf_exists() -> None:
-    """
-    Ensure the `dconf` executable exists in PATH.
-    """
+    """Ensure the `dconf` executable exists in PATH."""
     if shutil.which("dconf") is None:
-        raise GnomeConfigError("`dconf` command not found. ")
+        raise GnomeConfigError("`dconf` command not found.")
 
 
 def get_dotfiles_path() -> Path:
     dotfiles = os.environ.get("DOTFILES", "~/Projects/dotfiles")
-
     path = Path(dotfiles).expanduser().resolve()
 
     if not path.exists():
@@ -41,42 +34,29 @@ def get_dotfiles_path() -> Path:
 
 
 def get_dconf_file() -> Path:
-    dotfiles_path = get_dotfiles_path()
-    return dotfiles_path / DCONF_RELATIVE_PATH
+    return get_dotfiles_path() / DCONF_RELATIVE_PATH
 
 
 def dump_gnome_config() -> None:
     check_dconf_exists()
-
     dconf_file = get_dconf_file()
-
-    # Ensure parent directory exists
     dconf_file.parent.mkdir(parents=True, exist_ok=True)
 
+    print(f"Writing GNOME config to: {dconf_file}")
+    sys.stdout.flush()
+
     try:
-        result = subprocess.run(
-            ["dconf", "dump", "/"],
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-
-        # Avoid writing empty dumps
-        if not result.stdout.strip():
-            raise GnomeConfigError("dconf dump returned empty output.")
-
-        with open(dconf_file, "w", encoding="utf-8") as f:
-            f.write(result.stdout)
-
-    except subprocess.CalledProcessError as e:
-        raise GnomeConfigError(f"Failed to dump GNOME config:\n{e.stderr.strip()}") from e
-
-    print(f"GNOME config written to: {dconf_file}")
+        fd = os.open(dconf_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
+        os.dup2(fd, sys.stdout.fileno())
+        if fd != sys.stdout.fileno():
+            os.close(fd)
+        os.execvp("dconf", ["dconf", "dump", "/"])
+    except OSError as e:
+        raise GnomeConfigError(f"Failed to execute dconf dump: {e}") from e
 
 
 def load_gnome_config() -> None:
     check_dconf_exists()
-
     dconf_file = get_dconf_file()
 
     if not dconf_file.exists():
@@ -85,28 +65,26 @@ def load_gnome_config() -> None:
     if not dconf_file.is_file():
         raise GnomeConfigError(f"Not a regular file: {dconf_file}")
 
+    if not dconf_file.read_text(encoding="utf-8").strip():
+        raise GnomeConfigError("Config file is empty.")
+
+    print(f"Loading GNOME config from: {dconf_file}")
+    sys.stdout.flush()
+
     try:
-        with open(dconf_file, "r", encoding="utf-8") as f:
-            content = f.read()
-
-        if not content.strip():
-            raise GnomeConfigError("Config file is empty.")
-
-        subprocess.run(
-            ["dconf", "load", "/"],
-            input=content,
-            text=True,
-            check=True,
-        )
-
-    except subprocess.CalledProcessError as e:
-        raise GnomeConfigError(f"Failed to load GNOME config:\n{e.stderr.strip()}") from e
-
-    print(f"GNOME config loaded from: {dconf_file}")
+        fd = os.open(dconf_file, os.O_RDONLY)
+        os.dup2(fd, sys.stdin.fileno())
+        if fd != sys.stdin.fileno():
+            os.close(fd)
+        os.execvp("dconf", ["dconf", "load", "/"])
+    except OSError as e:
+        raise GnomeConfigError(f"Failed to execute dconf load: {e}") from e
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Backup and restore GNOME dconf configuration.")
+    parser = argparse.ArgumentParser(
+        description="Backup and restore GNOME dconf configuration."
+    )
 
     subparsers = parser.add_subparsers(
         dest="command",
@@ -127,7 +105,7 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main():
+def main() -> None:
     parser = build_parser()
     args = parser.parse_args()
 

@@ -1,5 +1,30 @@
-#!/usr/bin/env bash
+#!/usr/bin/env python3
 
-set -euo pipefail
+import os
+import sys
 
-alacritty --title Neovim --class nvim --hold --command nvim "${@}"
+
+def main() -> int:
+    cmd = [
+        "alacritty",
+        "--title",
+        "Neovim",
+        "--class",
+        "nvim",
+        "--hold",
+        "--command",
+        "nvim",
+        *sys.argv[1:],
+    ]
+    try:
+        os.execvp(cmd[0], cmd)
+    except FileNotFoundError:
+        print(f"Error: '{cmd[0]}' not found in PATH.", file=sys.stderr)
+        return 127
+    except OSError as exc:
+        print(f"Error launching terminal: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
