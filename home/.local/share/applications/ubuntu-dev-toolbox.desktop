@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Ubuntu Dev Toolbox
+Comment=Open a terminal session in the ubuntu-dev container
+Exec=/home/rid1/.local/bin/ubuntu-dev-toolbox %F
+Icon=distributor-logo-ubuntu
+Terminal=false
+StartupWMClass=ubuntu-dev-toolbox
+Categories=Development;System;TerminalEmulator;
+Keywords=toolbox;container;terminal;ubuntu;dev;
+StartupNotify=true

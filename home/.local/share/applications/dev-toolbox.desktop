@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Fedora Dev Toolbox
+Comment=Open a terminal session in the dev container
+Exec=/home/rid1/.local/bin/dev-toolbox %F
+Icon=distributor-logo-fedora
+Terminal=false
+StartupWMClass=dev-toolbox
+Categories=Development;System;TerminalEmulator;
+Keywords=toolbox;container;terminal;fedora;dev;
+StartupNotify=true
