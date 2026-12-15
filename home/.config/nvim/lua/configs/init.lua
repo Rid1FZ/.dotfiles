@@ -162,14 +162,7 @@ M.setup_autocommands = function()
     --------------------------------------------------------------------
     api.nvim_create_autocmd({ "TextYankPost", "TextPutPost" }, {
         group = groups.yank,
-        callback = function()
-            local hl = vim.hl or vim.highlight -- NOTE: for vim.hl is in neovim 0.13+
-            if hl.hl_op then
-                hl.hl_op({ timeout = 150 })
-            else
-                hl.on_yank({ timeout = 150 })
-            end
-        end,
+        callback = function() vim.hl.hl_op({ timeout = 150 }) end,
     })
 
     --------------------------------------------------------------------
