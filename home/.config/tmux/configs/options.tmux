@@ -1,3 +1,6 @@
+set-option -g set-titles on
+set-option -g allow-set-title on
+set-option -g set-titles-string "#{?#{==:#{pane_title},#{host}},#{user}@#{host_short}: #{pane_current_path} (#{pane_current_command}),#{pane_title}}"
 set-option -g default-terminal 'tmux-256color'
 set-option -g terminal-overrides ",${TERM}:Tc"
 set-option -g display-time 1
