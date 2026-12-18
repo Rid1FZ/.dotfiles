@@ -28,7 +28,7 @@ def main() -> int:
         "--title",
         "Neovim",
         "--class",
-        "nvim",
+        "org.neovim.nvim",
         "--command",
         "nvim",
         *sys.argv[1:],

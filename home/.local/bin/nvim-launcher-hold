@@ -10,7 +10,7 @@ def main() -> int:
         "--title",
         "Neovim",
         "--class",
-        "nvim",
+        "org.neovim.nvim",
         "--hold",
         "--command",
         "nvim",
