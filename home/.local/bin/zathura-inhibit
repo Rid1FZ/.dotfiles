@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+
+from __future__ import annotations
+
+import signal
+import subprocess
+import sys
+from collections.abc import Callable, Iterable
+from types import FrameType
+
+APP_NAME: str = "org.pwmt.zathura"
+COMMAND: str = "zathura"
+
+SERVICE: str = "org.freedesktop.PowerManagement"
+PATH: str = "/org/freedesktop/PowerManagement/Inhibit"
+IFACE: str = "org.freedesktop.PowerManagement.Inhibit"
+DBUS_TIMEOUT_MS: int = 3000
+
+REASON: str = "Viewing a document"
+
+# Signals forwarded to zathura.
+HANDLED_SIGNALS: frozenset[signal.Signals] = frozenset(
+    {signal.SIGINT, signal.SIGTERM, signal.SIGHUP}
+)
+
+# Keeps the Qt objects alive for the lifetime of the process.
+_KEEPALIVE: list[object] = []
+
+
+def warn(msg: str) -> None:
+    print(f"zathura-inhibit: {msg}", file=sys.stderr)
+
+
+def uses_fork(args: Iterable[str]) -> bool:
+    """True if zathura is asked to fork into the background (-f / --fork)."""
+    for a in args:
+        if a == "--":
+            return False
+        if a in ("-f", "--fork"):
+            return True
+    return False
+
+
+def _no_release() -> None:
+    """Release function used when no inhibition was taken."""
+
+
+def acquire_inhibit(
+    reason: str, still_running: Callable[[], bool]
+) -> Callable[[], None]:
+    """
+    Take a PowerDevil inhibition and return a function that releases it.
+
+    Qt is imported here, lazily, so zathura is already running while the
+    import happens. Failure is never fatal: returns a no-op release.
+    """
+    from PySide6.QtCore import QCoreApplication
+    from PySide6.QtDBus import QDBusConnection, QDBusInterface, QDBusMessage
+
+    if not still_running():  # e.g. `zathura --version` already finished
+        return _no_release
+
+    app: QCoreApplication = QCoreApplication([sys.argv[0]])  # QtDBus wants one
+    bus: QDBusConnection = QDBusConnection.sessionBus()
+
+    # The open bus connection is what holds the inhibition, so keep it alive.
+    # The QDBusInterface objects are deliberately NOT kept: an interface tracks
+    # its service's owner, and every ownership change would queue an event on
+    # this thread, which never runs an event loop (unbounded growth).
+    _KEEPALIVE.extend((app, bus))
+
+    def make_interface() -> QDBusInterface:
+        iface = QDBusInterface(SERVICE, PATH, IFACE, bus)
+        iface.setTimeout(DBUS_TIMEOUT_MS)
+        return iface
+
+    iface: QDBusInterface = make_interface()
+    if not iface.isValid():
+        warn(
+            f"PowerManagement D-Bus service not available "
+            f"({iface.lastError().message()}); running without inhibition"
+        )
+        return _no_release
+    reply: QDBusMessage = iface.call("Inhibit", APP_NAME, reason)
+    del iface  # stop owner tracking; see above
+    if reply.type() != QDBusMessage.MessageType.ReplyMessage or not reply.arguments():
+        warn(f"Inhibit failed ({reply.errorMessage()}); running without inhibition")
+        return _no_release
+
+    cookie: int | None = int(reply.arguments()[0])
+
+    def release() -> None:
+        nonlocal cookie
+        if cookie is not None:
+            c, cookie = cookie, None
+            make_interface().call("UnInhibit", c)
+
+    return release
+
+
+def main() -> int:
+    args: list[str] = sys.argv[1:]
+    if uses_fork(args):
+        warn("--fork detaches zathura, so the inhibition ends as soon as it forks")
+
+    child: subprocess.Popen[bytes] | None = None
+    pending: list[int] = []  # signals received before the child existed
+
+    def on_signal(signum: int, frame: FrameType | None) -> None:
+        if child is None:
+            pending.append(signum)
+        elif signum != signal.SIGINT:
+            # SIGINT from a terminal already reaches the child (same process
+            # group), so only forward the others.
+            try:
+                child.send_signal(signum)
+            except ProcessLookupError:
+                pass
+
+    # Handled signals are reset to default in the child on exec().
+    for s in HANDLED_SIGNALS:
+        signal.signal(s, on_signal)
+
+    try:
+        child = subprocess.Popen([COMMAND, *args])
+    except FileNotFoundError as e:
+        warn(f"failed to start {COMMAND}: {e.strerror or e}")
+        return 127
+    except OSError as e:
+        warn(f"failed to start {COMMAND}: {e}")
+        return 126
+    while pending:
+        child.send_signal(pending.pop(0))
+
+    child_ref = child
+    release: Callable[[], None] = _no_release
+    try:
+        # Qt starts helper threads, and threads inherit the signal mask. If a
+        # signal were delivered to one of them, the Python handler (which only
+        # runs on the main thread, blocked in wait() below) would not run until
+        # zathura exits. So keep these signals blocked while Qt starts its
+        # threads; they stay pending and are delivered to the main thread once
+        # unblocked.
+        old_mask = signal.pthread_sigmask(signal.SIG_BLOCK, HANDLED_SIGNALS)
+        try:
+            # Never let a Qt/D-Bus problem (missing or broken PySide6, ...) take
+            # the wrapper down while zathura runs: go without inhibition.
+            release = acquire_inhibit(REASON, lambda: child_ref.poll() is None)
+        except Exception as e:
+            warn(
+                f"could not set up inhibition ({type(e).__name__}: {e}); "
+                f"running without inhibition"
+            )
+        finally:
+            signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
+        returncode: int = child.wait()
+    finally:
+        release()
+
+    # Popen reports death-by-signal as a negative number; use the shell convention.
+    return returncode if returncode >= 0 else 128 - returncode
+
+
+if __name__ == "__main__":
+    sys.exit(main())
