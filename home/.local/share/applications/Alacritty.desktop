@@ -10,5 +10,5 @@ Name=Terminal
 GenericName=Terminal
 Comment=A fast, cross-platform, OpenGL terminal emulator
 StartupNotify=true
-StartupWMClass=terminal
-X-Desktop-File-Install-Version=0.27
+StartupWMClass=alacritty
+X-Desktop-File-Install-Version=0.28
