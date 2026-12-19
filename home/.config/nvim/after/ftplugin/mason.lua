@@ -1,3 +1,5 @@
+---@diagnostic disable: assign-type-mismatch
+
 local opt = vim.opt_local
 
 opt.number = false
