@@ -43,7 +43,5 @@ if is_kitty and not is_nested_nvim then
     })
 
     -- Handle manual :source or lazy loading after UIEnter has already fired
-    if has_tty_ui() then
-        set_kitty_user_var(USER_VAR_NAME, USER_VAR_ENABLED)
-    end
+    set_kitty_user_var(USER_VAR_NAME, USER_VAR_ENABLED)
 end

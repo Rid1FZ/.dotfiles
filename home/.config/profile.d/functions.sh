@@ -1,8 +1,24 @@
 #!/bin/env bash
 
 # >>> functions >>>
+function htop {
+    printf '\033]1337;SetUserVar=IS_TUI=MQ==\007' >/dev/tty
+    command htop "$@"
+    local rc=$?
+    printf '\033]1337;SetUserVar=IS_TUI\007' >/dev/tty
+    return $rc
+}
+
+function fzf {
+    printf '\033]1337;SetUserVar=IS_TUI=MQ==\007' >/dev/tty
+    command fzf "$@"
+    local rc=$?
+    printf '\033]1337;SetUserVar=IS_TUI\007' >/dev/tty
+    return $rc
+}
+
 function __fzf {
-    command fzf --layout=reverse --tmux --border=rounded --height=100% --preview-window 'up,60%,border-rounded,+{2}-5/5' "$@"
+    fzf --layout=reverse --tmux --border=rounded --height=100% --preview-window 'up,60%,border-rounded,+{2}-5/5' "$@"
 }
 
 function open {

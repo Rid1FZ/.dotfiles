@@ -22,8 +22,14 @@ HOST: Final[str] = socket.gethostname().split(".", 1)[0]
 SHELL_NAMES: Final[frozenset[str]] = frozenset(
     {"zsh", "bash", "sh", "dash", "fish", "ksh"}
 )
+CONTAINER_WRAPPERS: Final[frozenset[str]] = frozenset(
+    {"podman", "toolbox", "distrobox"}
+)
 SHELL_OPS: Final[frozenset[str]] = frozenset(
     {"|", "||", "&&", ";", "&", "(", ")", "{", "}", "!"}
+)
+PRECOMMANDS: Final[frozenset[str]] = frozenset(
+    {"command", "builtin", "nocorrect", "noglob", "exec", "time", "env"}
 )
 
 PENDING_OS_WINDOWS: set[int] = set()
@@ -38,17 +44,26 @@ def _sanitize_title(text: str) -> str:
 
 def _cmd_from_shell_cmdline(cmdline: str) -> str:
     try:
-        tokens: list[str] = shlex.split(cmdline)
+        lexer = shlex.shlex(cmdline, posix=True, punctuation_chars=True)
+        lexer.whitespace_split = True
+        lexer.commenters = ""
+        tokens: list[str] = list(lexer)
     except ValueError:
         tokens = cmdline.split()
 
+    skip_next: bool = False
     for tok in tokens:
-        if not tok or tok in SHELL_OPS or tok.startswith("-"):
+        if skip_next:
+            skip_next = False
+            continue
+        if tok in ("-u", "--unset"):
+            skip_next = True
+            continue
+        if not tok or tok in SHELL_OPS or tok in PRECOMMANDS or tok.startswith("-"):
             continue
         # Skip leading environment assignments like FOO=bar
         if "=" in tok and not tok.startswith(("=", "/", ".")):
-            key: str = tok.split("=", 1)[0]
-            if key.isidentifier():
+            if tok.split("=", 1)[0].isidentifier():
                 continue
         return os.path.basename(tok).lstrip("-")
     return ""
@@ -90,9 +105,20 @@ def _active_cmd_and_cwd(window: Window) -> tuple[str, str]:
     if not cmd:
         cmd = "kitty"
 
-    # Prefer the command name reported by OSC 133;C if /proc hasn't caught up yet
+    # Prefer OSC 133;C / kitten run-shell state for containers or when /proc lags
     started: str | None = STARTED_CMD.get(window.id)
-    if started and cmd in SHELL_NAMES:
+    if cmd in CONTAINER_WRAPPERS:
+        if getattr(window, "at_prompt", False):
+            cmd = "zsh"
+        else:
+            cmd = (
+                started
+                or _cmd_from_shell_cmdline(
+                    getattr(window, "last_cmd_cmdline", "") or ""
+                )
+                or "zsh"
+            )
+    elif started and cmd in SHELL_NAMES:
         cmd = started
 
     return cmd, cwd
@@ -118,7 +144,7 @@ def _schedule_os_window_update(boss: Boss, os_window_id: int) -> None:
             return
 
         # Respect explicit --title overrides (e.g., htop-launcher, nvim-launcher)
-        override: str | None = w.override_title
+        override: str | None = getattr(w, "override_title", None)
         if override:
             set_os_window_title(os_window_id, _sanitize_title(override))
             return
@@ -129,8 +155,8 @@ def _schedule_os_window_update(boss: Boss, os_window_id: int) -> None:
         )
         set_os_window_title(os_window_id, _sanitize_title(title))
 
-    # add_timer returns 0 if Kitty's timer table is full; avoid stranding os_window_id
-    if add_timer(_apply, 0.0, False) == 0:
+    # 50ms delay ensures this runs after Kitty's own titlebar updates complete
+    if not add_timer(_apply, 0.05, False):
         PENDING_OS_WINDOWS.discard(os_window_id)
 
 
@@ -149,13 +175,17 @@ def on_title_change(boss: Boss, window: Window, data: dict[str, Any]) -> None:
         _schedule_os_window_update(boss, window.os_window_id)
 
 
-def on_cwd_change(boss: Boss, window: Window, data: dict[str, Any]) -> None:
-    if _is_active_in_os_window(boss, window):
+def on_tab_bar_dirty(boss: Boss, window: Window | None, data: dict[str, Any]) -> None:
+    tm: TabManager | None = data.get("tab_manager")
+    if tm is not None:
+        _schedule_os_window_update(boss, tm.os_window_id)
+    elif window is not None:
         _schedule_os_window_update(boss, window.os_window_id)
 
 
 def on_cmd_startstop(boss: Boss, window: Window, data: dict[str, Any]) -> None:
-    if data.get("is_start"):
+    is_start: bool = bool(data.get("is_start"))
+    if is_start:
         raw_cmdline: object = data.get("cmdline")
         if isinstance(raw_cmdline, str):
             parsed: str = _cmd_from_shell_cmdline(raw_cmdline)
@@ -164,8 +194,22 @@ def on_cmd_startstop(boss: Boss, window: Window, data: dict[str, Any]) -> None:
     else:
         STARTED_CMD.pop(window.id, None)
 
+    os_window_id: int = window.os_window_id
+    if is_start:
+        tm: TabManager | None = boss.os_window_map.get(os_window_id)
+        if tm is not None:
+            tm.mark_tab_bar_dirty()
+    else:
+
+        def _redraw_tab_bar(_timer_id: int | None) -> None:
+            tm_inner: TabManager | None = boss.os_window_map.get(os_window_id)
+            if tm_inner is not None:
+                tm_inner.mark_tab_bar_dirty()
+
+        add_timer(_redraw_tab_bar, 0.02, False)
+
     if _is_active_in_os_window(boss, window):
-        _schedule_os_window_update(boss, window.os_window_id)
+        _schedule_os_window_update(boss, os_window_id)
 
 
 def on_close(boss: Boss, window: Window, data: dict[str, Any]) -> None:
