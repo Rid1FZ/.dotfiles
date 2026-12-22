@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+from __future__ import annotations
+
+import argparse
+import os
+import shutil
+import signal
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Final
+
+TERMINAL: Final[str] = "alacritty"
+DEFAULT_WM_CLASS: Final[str] = "Alacritty"
+DEFAULT_COMMAND: Final[tuple[str, ...]] = ("tmux", "new-session")
+STRIPPED_ENV_VARS: Final[tuple[str, ...]] = (
+    "TMUX",
+    "TMUX_PANE",
+    "KITTY_WINDOW_ID",
+    "KITTY_PID",
+    "KITTY_LISTEN_ON",
+    "KITTY_PUBLIC_KEY",
+    "KITTY_INSTALLATION_DIR",
+)
+COMMAND_SEPARATORS: Final[tuple[str, ...]] = ("--", "-e", "--exec", "--command")
+VALUE_OPTIONS: Final[tuple[str, ...]] = (
+    "--dir",
+    "--working-dir",
+    "--title",
+    "--app-id",
+)
+
+
+@dataclass(slots=True)
+class LaunchOptions:
+    app_id: str | None = None
+    title: str | None = None
+    directory: str | None = None
+    hold: bool = False
+
+
+def split_command(argv: list[str]) -> tuple[list[str], list[str]]:
+    """Split argv at the first separator that precedes any positional command."""
+    i = 0
+    while i < len(argv):
+        arg = argv[i]
+        if arg in COMMAND_SEPARATORS:
+            return argv[:i], argv[i + 1 :]
+        if arg in VALUE_OPTIONS:
+            i += 2
+        elif arg.startswith("-"):
+            i += 1
+        elif (
+            os.path.isdir(os.path.expanduser(arg))
+            and i + 1 < len(argv)
+            and argv[i + 1] in COMMAND_SEPARATORS
+        ):
+            i += 1  # allows: prog DIR -e cmd
+        else:
+            break  # a positional command starts here
+    return argv, []
+
+
+def parse_args(argv: list[str]) -> tuple[LaunchOptions, list[str]]:
+    argv, command = split_command(argv)
+
+    parser = argparse.ArgumentParser(
+        usage="%(prog)s [options] [directory | command ...] [-- command ...]",
+        epilog="Everything after --, -e, --exec or --command is run as the command.",
+        allow_abbrev=False,
+    )
+    parser.add_argument(
+        "--dir",
+        "--working-dir",
+        "--directory",
+        dest="directory",
+        metavar="DIR",
+    )
+    parser.add_argument("--title")
+    parser.add_argument("--app-id", metavar="ID")
+    parser.add_argument("--hold", action="store_true")
+    parser.add_argument("rest", nargs=argparse.REMAINDER, help=argparse.SUPPRESS)
+
+    args = parser.parse_args(argv)
+    directory, rest = args.directory, args.rest
+
+    # A lone positional that is a directory means "start there"
+    if len(rest) == 1 and os.path.isdir(os.path.expanduser(rest[0])):
+        if directory is not None:
+            parser.error("directory given twice")
+        directory, rest = rest[0], []
+
+    if rest and command:
+        parser.error(f"unexpected arguments before separator: {' '.join(rest)}")
+
+    if directory is not None:
+        path = Path(directory).expanduser()
+        if not path.is_dir():
+            parser.error(f"not a directory: {directory}")
+        directory = str(path.resolve())
+
+    opts = LaunchOptions(
+        app_id=args.app_id,
+        title=args.title,
+        directory=directory,
+        hold=args.hold,
+    )
+    return opts, command or rest
+
+
+def prepare_tmux_tmpdir() -> str:
+    runtime_dir = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}")
+    tmux_tmpdir = runtime_dir / "tmux-host"
+    tmux_tmpdir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    return str(tmux_tmpdir)
+
+
+def build_host_env() -> dict[str, str]:
+    env = os.environ.copy()
+    for var in STRIPPED_ENV_VARS:
+        env.pop(var, None)
+    env["TMUX_TMPDIR"] = prepare_tmux_tmpdir()
+    return env
+
+
+def build_command(opts: LaunchOptions, command_args: list[str]) -> list[str]:
+    cmd: list[str] = [TERMINAL, "--class", opts.app_id or DEFAULT_WM_CLASS]
+
+    if opts.title:
+        cmd.extend(["--title", opts.title])
+    if opts.directory:
+        cmd.extend(["--working-directory", opts.directory])
+    if opts.hold:
+        cmd.append("--hold")
+
+    # --command must come last: alacritty passes everything after it to the program
+    cmd.extend(["--command", *(command_args or DEFAULT_COMMAND)])
+    return cmd
+
+
+def main() -> int:
+    opts, args = parse_args(sys.argv[1:])
+    executable = shutil.which(TERMINAL)
+    if executable is None:
+        print(f"Error: '{TERMINAL}' not found in PATH.", file=sys.stderr)
+        return 127
+
+    cmd = build_command(opts, args)
+    # Python ignores SIGPIPE, and exec would pass that on to alacritty
+    signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+    try:
+        os.execvpe(executable, cmd, build_host_env())
+    except FileNotFoundError:
+        print(f"Error: '{executable}' not found.", file=sys.stderr)
+        return 127
+    except OSError as exc:
+        print(f"Error launching terminal: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

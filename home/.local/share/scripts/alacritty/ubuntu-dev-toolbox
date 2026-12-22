@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+from __future__ import annotations
+
+import os
+import shutil
+import signal
+import sys
+from pathlib import Path
+from typing import Final
+
+CONTAINER_NAME: Final[str] = "ubuntu-dev"
+WM_CLASS: Final[str] = "ubuntu-dev-toolbox"
+TERMINAL: Final[str] = "alacritty"
+DEFAULT_COMMAND: Final[tuple[str, ...]] = ("tmux", "new-session")
+STRIPPED_ENV_VARS: Final[tuple[str, ...]] = (
+    "TMUX",
+    "TMUX_PANE",
+    "TMUX_TMPDIR",
+    "KITTY_WINDOW_ID",
+    "KITTY_PID",
+    "KITTY_LISTEN_ON",
+    "KITTY_PUBLIC_KEY",
+    "KITTY_INSTALLATION_DIR",
+)
+
+
+def resolve_single_dir(args: list[str]) -> str | None:
+    if len(args) != 1 or not args[0]:
+        return None
+    try:
+        path = Path(args[0])
+        if path.is_dir():
+            return str(path.resolve())
+    except OSError:
+        return None
+    return None
+
+
+def prepare_tmux_tmpdir() -> str:
+    runtime_dir = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}")
+    tmux_tmpdir = runtime_dir / f"tmux-{CONTAINER_NAME}"
+    tmux_tmpdir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    return str(tmux_tmpdir)
+
+
+def build_host_env() -> dict[str, str]:
+    env = os.environ.copy()
+    for var in STRIPPED_ENV_VARS:
+        env.pop(var, None)
+    return env
+
+
+def build_toolbox_prefix() -> list[str]:
+    unset_flags: list[str] = []
+    for var in STRIPPED_ENV_VARS:
+        unset_flags.extend(["-u", var])
+
+    # No "--" at the end: after an assignment, env would try to execute it
+    return [
+        "toolbox",
+        "run",
+        "--container",
+        CONTAINER_NAME,
+        "env",
+        *unset_flags,
+        f"TMUX_TMPDIR={prepare_tmux_tmpdir()}",
+    ]
+
+
+def launch_toolbox(
+    executable: str,
+    working_directory: str | None = None,
+    args: list[str] | None = None,
+    hold: bool = False,
+) -> int:
+    cmd: list[str] = [TERMINAL, "--class", WM_CLASS]
+    if working_directory is not None:
+        cmd.extend(["--working-directory", working_directory])
+    if hold:
+        cmd.append("--hold")
+    cmd.extend(["--command", *build_toolbox_prefix(), *(args or DEFAULT_COMMAND)])
+
+    # Python ignores SIGPIPE, and exec would pass that on to alacritty
+    signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+    try:
+        os.execvpe(executable, cmd, build_host_env())
+    except FileNotFoundError:
+        print(f"Error: '{executable}' not found.", file=sys.stderr)
+        return 127
+    except OSError as exc:
+        print(f"Error launching terminal: {exc}", file=sys.stderr)
+        return 1
+
+
+def main() -> int:
+    executable = shutil.which(TERMINAL)
+    if executable is None:
+        print(f"Error: '{TERMINAL}' not found in PATH.", file=sys.stderr)
+        return 127
+
+    args = sys.argv[1:]
+    if args and args[0] in ("--", "-e"):
+        # Explicit command: never treat it as a directory
+        args = args[1:]
+    else:
+        target_dir = resolve_single_dir(args)
+        if target_dir is not None:
+            return launch_toolbox(executable, working_directory=target_dir)
+
+    if not args:
+        return launch_toolbox(executable)
+
+    return launch_toolbox(executable, args=args, hold=True)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
