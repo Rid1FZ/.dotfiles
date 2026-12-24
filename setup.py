@@ -99,7 +99,7 @@ from typing import Any, Final, Literal, NamedTuple, NotRequired, TypedDict, Unio
 
 SPECS: Spec = {
     "DOTFILES_DIR": "$HOME/Projects/dotfiles",
-    "DOTFILES_REMOTE": "https://github.com/rid1/.dotfiles.git",
+    "DOTFILES_REMOTE": "https://github.com/Rid1FZ/.dotfiles.git",
     "TARGET_DIR": "$HOME",
     "SETUP": [
         {
