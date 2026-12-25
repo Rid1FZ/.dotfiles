@@ -5,7 +5,7 @@
       "src": "https://github.com/max397574/better-escape.nvim"
     },
     "catppuccin": {
-      "rev": "edefef779ab08ce1a4a404713e3012b0d202bd35",
+      "rev": "0fc09c2756ba025daca0ade5134665cadd78c5c9",
       "src": "https://github.com/catppuccin/nvim"
     },
     "fzf-lua": {
