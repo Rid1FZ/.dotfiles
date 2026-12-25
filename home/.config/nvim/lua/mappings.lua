@@ -27,11 +27,12 @@ M.general = function(_)
     -- Clear highlights
     map("n", "<Esc>", "<cmd>noh<CR>", { desc = "Clear highlights" })
 
-    -- Window navigation (tmux-aware)
-    map("n", "<C-h>", "<Cmd>NvimTmuxNavigateLeft<CR>", { desc = "Window left" })
-    map("n", "<C-l>", "<Cmd>NvimTmuxNavigateRight<CR>", { desc = "Window right" })
-    map("n", "<C-k>", "<Cmd>NvimTmuxNavigateUp<CR>", { desc = "Window up" })
-    map("n", "<C-j>", "<Cmd>NvimTmuxNavigateDown<CR>", { desc = "Window down" })
+    -- Window navigation (tmux and kitty aware)
+    local kitty = require("utils.kitty")
+    map("n", "<C-h>", function() kitty.navigate("h") end, { desc = "Window left" })
+    map("n", "<C-l>", function() kitty.navigate("l") end, { desc = "Window right" })
+    map("n", "<C-k>", function() kitty.navigate("k") end, { desc = "Window up" })
+    map("n", "<C-j>", function() kitty.navigate("j") end, { desc = "Window down" })
 
     -- Allow moving the cursor through wrapped lines with j, k, <Up> and <Down>
     -- http://www.reddit.com/r/vim/comments/2k4cbr/problem_with_gj_and_gk/
